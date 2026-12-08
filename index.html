@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tableau de bord du chiffre d’affaires</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--text:#17233c;--muted:#667085;--navy:#17365d;--blue:#2878d0;--teal:#00a6a6;--line:#e4e9f1;--shadow:0 10px 28px rgba(27,54,93,.09)}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(120deg,#17365d,#225e9b);color:white;padding:28px clamp(18px,4vw,48px)}
+header h1{margin:0 0 6px;font-size:clamp(23px,3vw,34px)} header p{margin:0;opacity:.82}
+main{max-width:1400px;margin:auto;padding:22px clamp(14px,3vw,34px) 40px}
+.filters,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(170px,1fr));gap:14px;padding:16px;margin-bottom:18px;align-items:end}
+label{font-weight:650;display:block;margin-bottom:6px} select,button{width:100%;min-height:40px;border:1px solid #cfd7e5;border-radius:9px;padding:8px 10px;background:white;color:var(--text);font:inherit}
+button{background:var(--navy);color:white;border:0;font-weight:700;cursor:pointer} button:hover{background:#234d7b} button:focus,select:focus{outline:3px solid rgba(40,120,208,.25)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}.kpi{padding:18px}.kpi .label{color:var(--muted);font-weight:650}.kpi .value{font-size:clamp(22px,3vw,31px);font-weight:800;margin:5px 0}.kpi .note{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.card{padding:18px}.card h2{font-size:17px;margin:0 0 14px}.wide{grid-column:1/-1}
+.chart{height:310px;position:relative}.chart svg{width:100%;height:100%;overflow:visible}.axis{stroke:#cbd5e1;stroke-width:1}.gridline{stroke:#edf1f6;stroke-width:1}.bar{fill:var(--blue);transition:opacity .15s}.bar:hover{opacity:.75}.bar.teal{fill:var(--teal)}.axis-label{fill:#667085;font-size:11px}.value-label{fill:#344054;font-weight:700;font-size:11px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{background:#f8fafc;color:#475467;position:sticky;top:0}td.num,th.num{text-align:right}.table-wrap{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted)} footer{color:var(--muted);font-size:12px;margin-top:18px}
+@media(max-width:850px){.filters{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+@media(max-width:520px){.filters,.kpis{grid-template-columns:1fr}.chart{height:270px}}
+@media(prefers-color-scheme:dark){:root{--bg:#101827;--card:#182235;--text:#edf2f7;--muted:#a9b5c7;--line:#2c3950;--shadow:none}.filters select{background:#101827;color:var(--text);border-color:#42516a}th{background:#202c40;color:#d4dced}.axis-label,.value-label{fill:#bdc8d8}.gridline{stroke:#2c3950}.axis{stroke:#506079}}
+</style>
+</head>
+<body>
+<header><h1>Tableau de bord du chiffre d’affaires</h1><p>Analyse HTVA, TVA et TVAC par client, produit et trimestre</p></header>
+<main>
+<section class="filters" aria-label="Filtres">
+<div><label for="quarter">Trimestre</label><select id="quarter"></select></div>
+<div><label for="client">Client</label><select id="client"></select></div>
+<div><label for="product">Produit</label><select id="product"></select></div>
+<div><button id="reset" type="button">Réinitialiser les filtres</button></div>
+</section>
+<section class="kpis" aria-live="polite">
+<div class="card kpi"><div class="label">Chiffre d’affaires HTVA</div><div class="value" id="kpiHT">–</div><div class="note">Somme des lignes filtrées</div></div>
+<div class="card kpi"><div class="label">TVA</div><div class="value" id="kpiVAT">–</div><div class="note">TVA facturée</div></div>
+<div class="card kpi"><div class="label">Total TVAC</div><div class="value" id="kpiTTC">–</div><div class="note">Montant total à payer</div></div>
+<div class="card kpi"><div class="label">Lignes de facturation</div><div class="value" id="kpiLines">–</div><div class="note" id="selectionNote">Toutes les données</div></div>
+</section>
+<section class="grid">
+<div class="card"><h2>CA HTVA par trimestre</h2><div id="quarterChart" class="chart"></div></div>
+<div class="card"><h2>CA HTVA par client</h2><div id="clientChart" class="chart"></div></div>
+<div class="card wide"><h2>CA HTVA par produit</h2><div id="productChart" class="chart"></div></div>
+<div class="card wide"><h2>Détail des lignes</h2><div class="table-wrap"><table><thead><tr><th>Date</th><th>Trimestre</th><th>Client</th><th>Produit</th><th>Description</th><th class="num">Qté</th><th class="num">HTVA</th><th class="num">TVAC</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+</section>
+<footer>Source : extraction des factures. Le chiffre d’affaires correspond au montant HTVA. Les filtres et graphiques s’actualisent instantanément dans le navigateur, sans connexion externe.</footer>
+</main>
+<script>
+const DATA = [{"quarter": "2005-T1", "date": "2005-02-17", "client": "Service comptabilité - Laloux Stores SA", "product": "ETBE", "description": "Etude technique Pauwels BB 2005", "qty": 6.5, "ht": 201.5, "vat": 42.32, "ttc": 243.82}, {"quarter": "2005-T1", "date": "2005-02-17", "client": "Service comptabilité - Laloux Stores SA", "product": "INLA", "description": "Intervension sur site client", "qty": 1, "ht": 41.32, "vat": 8.68, "ttc": 50.0}, {"quarter": "2005-T2", "date": "2005-04-29", "client": "Service comptabilité - Laloux Stores SA", "product": "ETAC", "description": "Etude technique AC Walser", "qty": 6, "ht": 186.0, "vat": 39.06, "ttc": 225.06}, {"quarter": "2005-T2", "date": "2005-04-29", "client": "Service comptabilité - Laloux Stores SA", "product": "ETBE", "description": "Etude technique Vandergucht", "qty": 4, "ht": 124.0, "vat": 26.04, "ttc": 150.04}, {"quarter": "2005-T2", "date": "2005-04-29", "client": "Service comptabilité - Laloux Stores SA", "product": "ETBE", "description": "Etude technique complémentaire", "qty": 4.5, "ht": 139.5, "vat": 29.3, "ttc": 168.8}, {"quarter": "2005-T2", "date": "2005-05-19", "client": "Service comptabilité - Laloux Stores SA", "product": "ETAC", "description": "Etude technique AC Dalziel", "qty": 3, "ht": 93.0, "vat": 19.53, "ttc": 112.53}, {"quarter": "2005-T2", "date": "2005-05-19", "client": "Service comptabilité - Laloux Stores SA", "product": "ETBE", "description": "Etude technique", "qty": 10, "ht": 310.0, "vat": 65.1, "ttc": 375.1}, {"quarter": "2007-T1", "date": "2007-01-16", "client": "Service comptabilité - Laloux Stores SA", "product": "2007ET", "description": "Etude technique PAV Divers", "qty": 2, "ht": 64.0, "vat": 13.44, "ttc": 77.44}, {"quarter": "2007-T1", "date": "2007-01-24", "client": "Direction - Maison des étudiants", "product": "2007INS", "description": "Intervention sur site INFORMATIQUE", "qty": 4, "ht": 128.0, "vat": 26.88, "ttc": 154.88}, {"quarter": "2007-T1", "date": "2007-01-24", "client": "Direction - Maison des étudiants", "product": "CONSIT", "description": "Config. sur site PC ou portable", "qty": 4, "ht": 240.0, "vat": 50.4, "ttc": 290.4}, {"quarter": "2007-T1", "date": "2007-01-24", "client": "Direction - Maison des étudiants", "product": "INSTAL", "description": "Instal. + config. PC portable", "qty": 5, "ht": 325.0, "vat": 68.25, "ttc": 393.25}];
+const euro = new Intl.NumberFormat('fr-BE',{style:'currency',currency:'EUR'});
+const num = new Intl.NumberFormat('fr-BE',{maximumFractionDigits:2});
+const $=s=>document.querySelector(s);
+function unique(key){return [...new Set(DATA.map(d=>d[key]))].sort((a,b)=>a.localeCompare(b,'fr'));}
+function fillSelect(id,values,label){const el=$(id);el.innerHTML=`<option value="">Tous les ${label}</option>`+values.map(v=>`<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
+fillSelect('#quarter',unique('quarter'),'trimestres');fillSelect('#client',unique('client'),'clients');fillSelect('#product',unique('product'),'produits');
+function filtered(){return DATA.filter(d=>(!$('#quarter').value||d.quarter===$('#quarter').value)&&(!$ ('#client').value||d.client===$('#client').value)&&(!$('#product').value||d.product===$('#product').value));}
+function aggregate(data,key){const m={};data.forEach(d=>m[d[key]]=(m[d[key]]||0)+d.ht);return Object.entries(m).sort((a,b)=>b[1]-a[1]);}
+function drawBars(target,items,color='blue'){
+ const host=$(target); if(!items.length){host.innerHTML='<div class="empty">Aucune donnée pour cette sélection</div>';return;}
+ const W=760,H=285,ml=58,mr=20,mt=18,mb=68,innerW=W-ml-mr,innerH=H-mt-mb,max=Math.max(...items.map(x=>x[1]))||1;
+ const gap=12,bw=Math.max(18,(innerW-gap*(items.length+1))/items.length);let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique en barres">`;
+ for(let i=0;i<=4;i++){const y=mt+innerH-i*innerH/4,v=max*i/4;svg+=`<line class="gridline" x1="${ml}" y1="${y}" x2="${W-mr}" y2="${y}"/><text class="axis-label" x="${ml-8}" y="${y+4}" text-anchor="end">${Math.round(v)}</text>`}
+ svg+=`<line class="axis" x1="${ml}" y1="${mt+innerH}" x2="${W-mr}" y2="${mt+innerH}"/>`;
+ items.forEach((it,i)=>{const x=ml+gap+i*(bw+gap),h=it[1]/max*innerH,y=mt+innerH-h,label=it[0].length>23?it[0].slice(0,21)+'…':it[0];svg+=`<rect class="bar ${color==='teal'?'teal':''}" x="${x}" y="${y}" width="${bw}" height="${h}" rx="4"><title>${escapeHtml(it[0])}: ${euro.format(it[1])}</title></rect><text class="value-label" x="${x+bw/2}" y="${Math.max(12,y-5)}" text-anchor="middle">${num.format(it[1])}</text><text class="axis-label" transform="translate(${x+bw/2},${mt+innerH+14}) rotate(-28)" text-anchor="end">${escapeHtml(label)}</text>`});
+ host.innerHTML=svg+'</svg>';
+}
+function render(){const data=filtered(),sum=k=>data.reduce((a,d)=>a+d[k],0);$('#kpiHT').textContent=euro.format(sum('ht'));$('#kpiVAT').textContent=euro.format(sum('vat'));$('#kpiTTC').textContent=euro.format(sum('ttc'));$('#kpiLines').textContent=data.length;$('#selectionNote').textContent=data.length===DATA.length?'Toutes les données':'Sélection filtrée';drawBars('#quarterChart',aggregate(data,'quarter'));drawBars('#clientChart',aggregate(data,'client'),'teal');drawBars('#productChart',aggregate(data,'product'));$('#rows').innerHTML=data.sort((a,b)=>a.date.localeCompare(b.date)).map(d=>`<tr><td>${d.date}</td><td>${d.quarter}</td><td>${escapeHtml(d.client)}</td><td>${d.product}</td><td>${escapeHtml(d.description)}</td><td class="num">${num.format(d.qty)}</td><td class="num">${euro.format(d.ht)}</td><td class="num">${euro.format(d.ttc)}</td></tr>`).join('')||'<tr><td colspan="8">Aucune donnée.</td></tr>';}
+['#quarter','#client','#product'].forEach(id=>$(id).addEventListener('change',render));$('#reset').addEventListener('click',()=>{$('#quarter').value='';$('#client').value='';$('#product').value='';render();});render();
+</script>
+</body></html>
